@@ -23,7 +23,7 @@ app.add_middleware(
 )
 
 
-from app.sentry_config import init_sentry
+from .sentry_config import init_sentry
 
 init_sentry()
 

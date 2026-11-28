@@ -30,7 +30,7 @@ function App(){
 
   const refresh=async()=>{
     try { const [s,p,n,f]=await Promise.all([request("/dashboard"),request("/projects"),request("/snippets"),request("/focus")]); setStats(s);setProjects(p);setSnippets(n);setFocus(f);setError(""); }
-    catch(e){setError("Cannot reach API. Start the backend with: python -m uvicorn app.main:app --reload");}
+    catch(e){setError(`Cannot reach API (${e.message}). If running locally, start the backend with: python -m uvicorn app.main:app --reload`);}
   };
   useEffect(()=>{refresh();},[]);
   useEffect(()=>{if(!timerRunning)return;const id=setInterval(()=>setTimer(t=>{if(t<=1){setTimerRunning(false);return 0;}return t-1;}),1000);return()=>clearInterval(id);},[timerRunning]);
