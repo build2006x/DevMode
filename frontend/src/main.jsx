@@ -4,7 +4,7 @@ import { Activity, LayoutDashboard, Boxes, Code2, Timer, Search, Plus, ArrowUpRi
 import * as Sentry from "@sentry/react";
 import "./styles.css";
 
-const API = "http://127.0.0.1:8000/api";
+const API = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8000/api" : "/api");
 
 // Frontend Sentry: set VITE_SENTRY_DSN in frontend/.env to enable reporting.
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
