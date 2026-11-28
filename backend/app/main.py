@@ -2,10 +2,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pathlib import Path
+import os
 import sqlite3
 from datetime import datetime, timezone
 
-DB_PATH = Path(__file__).resolve().parent.parent / "devnest.db"
+
+DB_PATH = (
+    Path("/tmp/devnest.db")
+    if os.getenv("VERCEL")
+    else Path(__file__).resolve().parent.parent / "devnest.db"
+)
 
 app = FastAPI(title="DevNest API", version="1.0.0")
 app.add_middleware(
@@ -21,6 +27,10 @@ from app.sentry_config import init_sentry
 
 init_sentry()
 
+
+@app.get("/sentry-debug")
+async def trigger_error():
+    division_by_zero = 1 / 0
 
 def db():
     conn = sqlite3.connect(DB_PATH)
@@ -79,6 +89,9 @@ def init_db():
 @app.on_event("startup")
 def startup():
     init_db()
+
+
+init_db()
 
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)

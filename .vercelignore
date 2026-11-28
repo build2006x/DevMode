@@ -1,0 +1,7 @@
+.git
+.env
+backend/.venv
+backend/devnest.db
+backend/**/__pycache__
+frontend/node_modules
+frontend/dist

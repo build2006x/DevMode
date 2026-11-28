@@ -1,0 +1,4 @@
+fastapi
+uvicorn
+sentry-sdk[fastapi]
+python-dotenv
