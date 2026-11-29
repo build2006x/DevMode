@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote, unquote
 import os
 
 from dotenv import load_dotenv
@@ -49,9 +50,15 @@ def get_database_url() -> str:
             status_code=500,
             detail="DATABASE_URL is not configured. Set your Supabase PostgreSQL connection string.",
         )
-    if "sslmode=" not in url:
-        sep = "&" if "?" in url else "?"
-        url = f"{url}{sep}sslmode=require"
+    if "://" in url and "@" in url:
+        scheme, rest = url.split("://", 1)
+        userinfo, hostpart = rest.rsplit("@", 1)
+        if ":" in userinfo:
+            user, password = userinfo.split(":", 1)
+            if password.startswith("[") and password.endswith("]"):
+                password = password[1:-1]
+            password = quote(unquote(password), safe="")
+            url = f"{scheme}://{user}:{password}@{hostpart}"
     return url
 
 
@@ -61,7 +68,9 @@ def db():
         get_database_url(),
         row_factory=dict_row,
         prepare_threshold=None,
-        connect_timeout=5,
+        sslmode="require",
+        gssencmode="disable",
+        connect_timeout=10,
     )
     try:
         yield conn
