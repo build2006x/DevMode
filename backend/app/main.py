@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
 import os
+import threading
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -41,6 +42,7 @@ app.add_middleware(
 )
 
 _db_initialized = False
+_db_init_lock = threading.Lock()
 
 
 def get_database_url() -> str:
@@ -90,6 +92,7 @@ def init_db():
     global _db_initialized
     with db() as con:
         with con.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(73829104)")
             cur.execute("""
             CREATE TABLE IF NOT EXISTS projects (
                 id SERIAL PRIMARY KEY,
@@ -141,7 +144,11 @@ def init_db():
 
 
 def ensure_db():
-    if not _db_initialized:
+    if _db_initialized:
+        return
+    with _db_init_lock:
+        if _db_initialized:
+            return
         try:
             init_db()
         except HTTPException:
