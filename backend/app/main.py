@@ -10,7 +10,10 @@ from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
 
-from .sentry_config import init_sentry
+try:
+    from .sentry_config import init_sentry
+except ImportError:
+    from sentry_config import init_sentry
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(ROOT_DIR / ".env")
@@ -58,6 +61,7 @@ def db():
         get_database_url(),
         row_factory=dict_row,
         prepare_threshold=None,
+        connect_timeout=5,
     )
     try:
         yield conn
@@ -129,13 +133,15 @@ def init_db():
 
 def ensure_db():
     if not _db_initialized:
-        init_db()
-
-
-@app.on_event("startup")
-def startup():
-    if os.getenv("DATABASE_URL", "").strip():
-        init_db()
+        try:
+            init_db()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=f"Database connection failed: {type(exc).__name__}: {exc}",
+            ) from exc
 
 
 @app.get("/sentry-debug")
@@ -173,11 +179,13 @@ def root():
 
 @app.get("/api/health")
 def health():
-    return {
-        "status": "ok",
-        "app": "DevNest",
-        "database": "configured" if os.getenv("DATABASE_URL", "").strip() else "missing",
-    }
+    if not os.getenv("DATABASE_URL", "").strip():
+        return {"status": "ok", "app": "DevNest", "database": "missing"}
+    try:
+        ensure_db()
+        return {"status": "ok", "app": "DevNest", "database": "connected"}
+    except HTTPException as exc:
+        return {"status": "degraded", "app": "DevNest", "database": "error", "detail": exc.detail}
 
 
 @app.get("/api/dashboard")
