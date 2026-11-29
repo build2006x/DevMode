@@ -161,6 +161,16 @@ class FocusIn(BaseModel):
     duration_minutes: int = Field(ge=1, le=600)
 
 
+@app.get("/")
+def root():
+    return {
+        "status": "ok",
+        "app": "DevNest API",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/api/health")
 def health():
     return {
