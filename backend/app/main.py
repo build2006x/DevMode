@@ -165,6 +165,30 @@ async def trigger_error():
     _ = 1 / 0
 
 
+@app.get("/api/incidents/backend-500")
+def incident_backend_500():
+    raise RuntimeError("Predefined Crash: Unhandled backend 500 error (stops deployment health checks)")
+
+
+@app.get("/api/incidents/db-crash")
+def incident_db_crash():
+    ensure_db()
+    with db() as con:
+        with con.cursor() as cur:
+            cur.execute("SELECT * FROM missing_deployment_table_crash")
+            return cur.fetchall()
+
+
+@app.get("/api/incidents/env-missing")
+def incident_env_missing():
+    raise KeyError("Predefined Deployment Blocker: CRITICAL_DEPLOY_SECRET is missing in production environment")
+
+
+@app.get("/api/incidents/memory-spike")
+def incident_memory_spike():
+    raise MemoryError("Predefined Crash: Worker memory limit exceeded during deployment")
+
+
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=300)
