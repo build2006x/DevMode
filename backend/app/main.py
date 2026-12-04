@@ -1,7 +1,10 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote, unquote
+from app.core.sentry import init_sentry
 import os
+import threading
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -10,18 +13,20 @@ from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
 
-try:
-    from .sentry_config import init_sentry
-except ImportError:
-    from sentry_config import init_sentry
-
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(ROOT_DIR / "backend" / ".env")
 
+app = FastAPI(title="DevNest API", version="1.0.0")
+
 init_sentry()
 
-app = FastAPI(title="DevNest API", version="1.0.0")
+@app.get("/test-sentry")
+@app.get("/api/test-sentry")
+async def test_sentry():
+    return 1 / 0
+
+
 
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
 if raw_origins == "*":
@@ -40,6 +45,7 @@ app.add_middleware(
 )
 
 _db_initialized = False
+_db_init_lock = threading.Lock()
 
 
 def get_database_url() -> str:
@@ -49,9 +55,15 @@ def get_database_url() -> str:
             status_code=500,
             detail="DATABASE_URL is not configured. Set your Supabase PostgreSQL connection string.",
         )
-    if "sslmode=" not in url:
-        sep = "&" if "?" in url else "?"
-        url = f"{url}{sep}sslmode=require"
+    if "://" in url and "@" in url:
+        scheme, rest = url.split("://", 1)
+        userinfo, hostpart = rest.rsplit("@", 1)
+        if ":" in userinfo:
+            user, password = userinfo.split(":", 1)
+            if password.startswith("[") and password.endswith("]"):
+                password = password[1:-1]
+            password = quote(unquote(password), safe="")
+            url = f"{scheme}://{user}:{password}@{hostpart}"
     return url
 
 
@@ -61,7 +73,9 @@ def db():
         get_database_url(),
         row_factory=dict_row,
         prepare_threshold=None,
-        connect_timeout=5,
+        sslmode="require",
+        gssencmode="disable",
+        connect_timeout=10,
     )
     try:
         yield conn
@@ -81,6 +95,7 @@ def init_db():
     global _db_initialized
     with db() as con:
         with con.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(73829104)")
             cur.execute("""
             CREATE TABLE IF NOT EXISTS projects (
                 id SERIAL PRIMARY KEY,
@@ -132,7 +147,11 @@ def init_db():
 
 
 def ensure_db():
-    if not _db_initialized:
+    if _db_initialized:
+        return
+    with _db_init_lock:
+        if _db_initialized:
+            return
         try:
             init_db()
         except HTTPException:
@@ -142,11 +161,6 @@ def ensure_db():
                 status_code=500,
                 detail=f"Database connection failed: {type(exc).__name__}: {exc}",
             ) from exc
-
-
-@app.get("/sentry-debug")
-async def trigger_error():
-    _ = 1 / 0
 
 
 class ProjectIn(BaseModel):
@@ -227,14 +241,26 @@ def list_projects():
 @app.post("/api/projects")
 def create_project(item: ProjectIn):
     ensure_db()
-    status = item.status if item.status in {"In progress", "Planned", "Completed"} else "In progress"
+    status = (
+        item.status
+        if item.status in {"In progress", "Planned", "Completed"}
+        else "In progress"
+    )
+
     with db() as con:
         with con.cursor() as cur:
             cur.execute(
-                "INSERT INTO projects(name, description, stack, status, created_at) VALUES(%s, %s, %s, %s, %s) RETURNING *",
+                """
+                INSERT INTO projects
+                (name, description, stack, status, created_at)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING *
+                """,
                 (item.name.strip(), item.description, item.stack, status, now()),
             )
-            return cur.fetchone()
+
+            # INTENTIONAL ERROR FOR SENTRY TESTING
+            raise RuntimeError("Simulated project creation failure")
 
 
 @app.patch("/api/projects/{project_id}")
