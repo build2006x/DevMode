@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
+from app.core.sentry import init_sentry
 import os
 import threading
 
@@ -12,18 +13,20 @@ from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
 
-try:
-    from .sentry_config import init_sentry
-except ImportError:
-    from sentry_config import init_sentry
-
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(ROOT_DIR / ".env")
 load_dotenv(ROOT_DIR / "backend" / ".env")
 
+app = FastAPI(title="DevNest API", version="1.0.0")
+
 init_sentry()
 
-app = FastAPI(title="DevNest API", version="1.0.0")
+@app.get("/test-sentry")
+@app.get("/api/test-sentry")
+async def test_sentry():
+    return 1 / 0
+
+
 
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
 if raw_origins == "*":
@@ -160,35 +163,6 @@ def ensure_db():
             ) from exc
 
 
-@app.get("/sentry-debug")
-async def trigger_error():
-    _ = 1 / 0
-
-
-@app.get("/api/incidents/backend-500")
-def incident_backend_500():
-    raise RuntimeError("Predefined Crash: Unhandled backend 500 error (stops deployment health checks)")
-
-
-@app.get("/api/incidents/db-crash")
-def incident_db_crash():
-    ensure_db()
-    with db() as con:
-        with con.cursor() as cur:
-            cur.execute("SELECT * FROM missing_deployment_table_crash")
-            return cur.fetchall()
-
-
-@app.get("/api/incidents/env-missing")
-def incident_env_missing():
-    raise KeyError("Predefined Deployment Blocker: CRITICAL_DEPLOY_SECRET is missing in production environment")
-
-
-@app.get("/api/incidents/memory-spike")
-def incident_memory_spike():
-    raise MemoryError("Predefined Crash: Worker memory limit exceeded during deployment")
-
-
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=300)
@@ -267,14 +241,26 @@ def list_projects():
 @app.post("/api/projects")
 def create_project(item: ProjectIn):
     ensure_db()
-    status = item.status if item.status in {"In progress", "Planned", "Completed"} else "In progress"
+    status = (
+        item.status
+        if item.status in {"In progress", "Planned", "Completed"}
+        else "In progress"
+    )
+
     with db() as con:
         with con.cursor() as cur:
             cur.execute(
-                "INSERT INTO projects(name, description, stack, status, created_at) VALUES(%s, %s, %s, %s, %s) RETURNING *",
+                """
+                INSERT INTO projects
+                (name, description, stack, status, created_at)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING *
+                """,
                 (item.name.strip(), item.description, item.stack, status, now()),
             )
-            return cur.fetchone()
+
+            # INTENTIONAL ERROR FOR SENTRY TESTING
+            raise RuntimeError("Simulated project creation failure")
 
 
 @app.patch("/api/projects/{project_id}")

@@ -1,5 +1,4 @@
 fastapi
 uvicorn
 psycopg[binary]
-sentry-sdk[fastapi]
 python-dotenv
