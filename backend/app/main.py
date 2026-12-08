@@ -21,10 +21,16 @@ app = FastAPI(title="DevNest API", version="1.0.0")
 
 init_sentry()
 
-@app.get("/test-sentry")
-@app.get("/api/test-sentry")
-async def test_sentry():
-    return 1 / 0
+
+@app.get("/api/agent-test")
+async def agent_test():
+    user_name = "Barath"
+    message = f"Welcome {user_nam}"
+    return {
+        "status": "success",
+        "message": message
+    }
+
 
 
 
@@ -75,16 +81,29 @@ def db():
         prepare_threshold=None,
         sslmode="require",
         gssencmode="disable",
-        connect_timeout=10,
+        connect_timeout=20,
+        keepalives=1,
+        keepalives_idle=30,
+        keepalives_interval=10,
+        keepalives_count=5,
     )
     try:
         yield conn
-        conn.commit()
+        if not conn.closed:
+            conn.commit()
     except Exception:
-        conn.rollback()
+        if not conn.closed:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
         raise
     finally:
-        conn.close()
+        if not conn.closed:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def now() -> str:
@@ -259,7 +278,7 @@ def create_project(item: ProjectIn):
                 (item.name.strip(), item.description, item.stack, status, now()),
             )
 
-            # INTENTIONAL ERROR FOR SENTRY TESTING
+            
             raise RuntimeError("Simulated project creation failure")
 
 
