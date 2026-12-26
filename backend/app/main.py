@@ -31,7 +31,7 @@ init_sentry()
 @app.get("/api/agent-test")
 async def agent_test():
     user_name = "Barath"
-    message = f"Welcome {user_nam}"
+    message = f"Welcome {user_name}"
     return {
         "status": "success",
         "message": message
