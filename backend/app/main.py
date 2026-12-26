@@ -2,9 +2,15 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
-from app.core.sentry import init_sentry
 import os
+import sys
 import threading
+
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_DIR))
+
+from app.core.sentry import init_sentry
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -30,8 +36,6 @@ async def agent_test():
         "status": "success",
         "message": message
     }
-
-
 
 
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
@@ -277,9 +281,7 @@ def create_project(item: ProjectIn):
                 """,
                 (item.name.strip(), item.description, item.stack, status, now()),
             )
-
-            
-            raise RuntimeError("Simulated project creation failure")
+            return cur.fetchone()
 
 
 @app.patch("/api/projects/{project_id}")

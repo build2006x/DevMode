@@ -43,14 +43,14 @@ function App(){
     setFiringError(true);
     setSentryStatus("");
     try{
-      const res=await fetch(`${API}/test-sentry`);
+      const res=await fetch(`${API}/agent-test`);
       if(!res.ok){
         setSentryStatus(`Sentry test error fired (HTTP ${res.status}). Check your Sentry dashboard.`);
       }else{
-        setSentryStatus(`Endpoint /test-sentry responded with HTTP ${res.status}.`);
+        setSentryStatus(`Endpoint /agent-test responded with HTTP ${res.status}.`);
       }
     }catch(e){
-      setSentryStatus(`Failed to reach /test-sentry (${e.message}). Verify the backend is running.`);
+      setSentryStatus(`Failed to reach /agent-test (${e.message}). Verify the backend is running.`);
     }finally{
       setFiringError(false);
     }
