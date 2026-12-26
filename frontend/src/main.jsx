@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Activity, LayoutDashboard, Boxes, Code2, Timer, Search, Plus, ArrowUpRight, CheckCircle2, Clock3, Trash2, Copy, X, Command, Zap, CircleDot, Menu, Flame } from "lucide-react";
 import "./styles.css";
 
-const rawApi = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+const rawApi = (import.meta.env.VITE_API_URL || "https://devnest-backend-47ri.onrender.com").replace(/\/$/, "");
 const API = rawApi.endsWith("/api") ? rawApi : `${rawApi}/api`;
 
 const request = async (path, options={}) => {
@@ -25,7 +25,7 @@ function App(){
 
   const refresh=async()=>{
     try { const [s,p,n,f]=await Promise.all([request("/dashboard"),request("/projects"),request("/snippets"),request("/focus")]); setStats(s);setProjects(p);setSnippets(n);setFocus(f);setError(""); }
-    catch(e){setError(`Cannot reach API (${e.message}). Verify the backend service and DATABASE_URL are configured.`);}
+    catch(e){setError(`Cannot reach API (${e.message}). Verify the backend service is running.`);}
   };
   useEffect(()=>{refresh();},[]);
   useEffect(()=>{if(!timerRunning)return;const id=setInterval(()=>setTimer(t=>{if(t<=1){setTimerRunning(false);return 0;}return t-1;}),1000);return()=>clearInterval(id);},[timerRunning]);
