@@ -46,8 +46,9 @@ async def focus_summary():
     ]
     total_minutes = sum(s["minutes"] for s in sessions)
     avg_minutes = total_minutes / len(sessions)
-    # Intentional IndexError: sessions only has indices 0 and 1
-    efficiency_score = round((avg_minutes / sessions[2]["minutes"]) * 100, 1)
+    # Calculate efficiency relative to the longest session
+    max_minutes = max(s["minutes"] for s in sessions)
+    efficiency_score = round((avg_minutes / max_minutes) * 100, 1)
     return {
         "status": "success",
         "total_minutes": total_minutes,
