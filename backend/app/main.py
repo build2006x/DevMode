@@ -38,6 +38,25 @@ async def agent_test():
     }
 
 
+@app.get("/api/focus-summary")
+async def focus_summary():
+    sessions = [
+        {"label": "Deep work", "minutes": 45},
+        {"label": "Code review", "minutes": 30},
+    ]
+    total_minutes = sum(s["minutes"] for s in sessions)
+    avg_minutes = total_minutes / len(sessions)
+    # Calculate efficiency relative to the longest session
+    max_minutes = max(s["minutes"] for s in sessions)
+    efficiency_score = round((avg_minutes / max_minutes) * 100, 1)
+    return {
+        "status": "success",
+        "total_minutes": total_minutes,
+        "average_minutes": avg_minutes,
+        "efficiency_score": efficiency_score,
+    }
+
+
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
 if raw_origins == "*":
     allow_origins = ["*"]
