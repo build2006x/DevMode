@@ -38,6 +38,24 @@ async def agent_test():
     }
 
 
+@app.get("/api/focus-summary")
+async def focus_summary():
+    sessions = [
+        {"label": "Deep work", "minutes": 45},
+        {"label": "Code review", "minutes": 30},
+    ]
+    total_minutes = sum(s["minutes"] for s in sessions)
+    avg_minutes = total_minutes / len(sessions)
+    # Intentional IndexError: sessions only has indices 0 and 1
+    efficiency_score = round((avg_minutes / sessions[2]["minutes"]) * 100, 1)
+    return {
+        "status": "success",
+        "total_minutes": total_minutes,
+        "average_minutes": avg_minutes,
+        "efficiency_score": efficiency_score,
+    }
+
+
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
 if raw_origins == "*":
     allow_origins = ["*"]
