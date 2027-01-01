@@ -11,6 +11,7 @@ if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
 from app.core.sentry import init_sentry
+from app.routers.analytics import router as analytics_router
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -26,6 +27,8 @@ load_dotenv(_BACKEND_DIR / ".env")
 app = FastAPI(title="DevNest API", version="1.0.0")
 
 init_sentry()
+
+app.include_router(analytics_router)
 
 
 @app.get("/api/agent-test")
