@@ -6,7 +6,8 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 def _calculate_member_stats(member: dict) -> dict:
     tasks = member.get("tasks") or []
     completed_tasks = [t for t in tasks if t.get("status") == "completed"]
-    avg_hours = sum(t["hours"] for t in completed_tasks) / len(completed_tasks)
+    total_hours = sum(t["hours"] for t in completed_tasks)
+    avg_hours = total_hours / len(completed_tasks) if completed_tasks else 0.0
     return {
         "member": member["name"],
         "completed_count": len(completed_tasks),
