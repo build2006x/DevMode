@@ -11,8 +11,7 @@ if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
 
 from app.core.sentry import init_sentry
-from app.routers.analytics import router as analytics_router
-from app.routers.billing import router as billing_router
+from app.routers.reports import router as reports_router
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -29,37 +28,7 @@ app = FastAPI(title="DevNest API", version="1.0.0")
 
 init_sentry()
 
-app.include_router(analytics_router)
-app.include_router(billing_router)
-
-
-@app.get("/api/agent-test")
-async def agent_test():
-    user_name = "Barath"
-    message = f"Welcome {user_name}"
-    return {
-        "status": "success",
-        "message": message
-    }
-
-
-@app.get("/api/focus-summary")
-async def focus_summary():
-    sessions = [
-        {"label": "Deep work", "minutes": 45},
-        {"label": "Code review", "minutes": 30},
-    ]
-    total_minutes = sum(s["minutes"] for s in sessions)
-    avg_minutes = total_minutes / len(sessions)
-    # Calculate efficiency relative to the longest session
-    max_minutes = max(s["minutes"] for s in sessions)
-    efficiency_score = round((avg_minutes / max_minutes) * 100, 1)
-    return {
-        "status": "success",
-        "total_minutes": total_minutes,
-        "average_minutes": avg_minutes,
-        "efficiency_score": efficiency_score,
-    }
+app.include_router(reports_router)
 
 
 raw_origins = os.getenv("CORS_ORIGINS", "*").strip()
